@@ -1,4 +1,119 @@
 
+
+
+বস, তোমার পুরো `index.js` কোড দেখে নিলাম। তুমি অনেক দূর এগিয়েছ। JWT verification এবং Role Middleware-এর মূল কাঠামো তৈরি হয়ে গেছে। তবে আগে ২টি ভুল ঠিক করতে হবে।
+
+## **১. তোমার কোডে যে ২টি ভুল আছে**
+
+**ভুল ১:&#x20;**`verifyToken`**-এ দুইবার&#x20;**`next()`**&#x20;আছে।**
+
+তোমার কোডে এই অংশটি:
+
+```
+console.log("Authenticated User:", req.user);
+console.log("========== JWT DEBUG END ==========");
+
+next();
+
+// নিচের next() টি মুছে দাও
+next();
+```
+
+শুধু একটি `next()` রাখবে।
+
+**ভুল ২:&#x20;**`/test-customer`**&#x20;route দুইবার লেখা হয়েছে।**
+
+একটি রেখে অন্যটি মুছে দেবে। অর্থাৎ এই route একবারই থাকবে:
+
+```
+app.get("/test-customer", verifyToken, verifyCustomer, (req, res) => {
+    res.send({
+        success: true,
+        message: "Customer middleware working",
+        user: req.user,
+    });
+});
+```
+
+এছাড়া নিচের তিনটি debug log মুছে দিতে পারো:
+
+```
+console.log(verifyCustomer);
+console.log(verifyTechnician);
+console.log(verifyAdmin);
+```
+
+## **২. এখন পর্যন্ত কী কী কাজ করেছ**
+
+
+
+সম্পন্ন
+
+**Server**
+
+
+
+- Express server তৈরি এবং port `5000` চালু।
+- MongoDB `fixmate9` database connected।
+- BetterAuth JWKS দিয়ে JWT verification তৈরি।
+- `verifyToken` middleware তৈরি।
+- JWT থেকে user ID নিয়ে MongoDB থেকে user বের করা।
+- `req.user`-এ verified user information রাখা।
+- `checkRole()` common middleware তৈরি।
+- `verifyCustomer`, `verifyTechnician`, `verifyAdmin` তৈরি।
+- `/test-token` দিয়ে JWT verification সফলভাবে পরীক্ষা।
+- `/test-customer` দিয়ে Customer Role পরীক্ষা করার route তৈরি।
+
+
+
+আগে করা
+
+**Client**
+
+
+
+- BetterAuth থেকে JWT token নেওয়া।
+- `lib/api.js`-এ `getAuthHeaders()` তৈরি।
+- API request-এ `Authorization: Bearer token` পাঠানো।
+- Login-এর পর আগের protected page-এ redirect ঠিক করা।
+- `my-bookings` page তৈরি করা হয়েছে।
+
+## **৩. এখনো কী কী বাকি**
+
+| কাজ                                       | অবস্থা       |
+| ----------------------------------------- | ------------ |
+| Duplicate `next()` ও route ঠিক করা        | এখন করতে হবে |
+| Customer Role test                        | বাকি         |
+| Technician Role test                      | বাকি         |
+| Admin Role test                           | বাকি         |
+| Customer API protection                   | বাকি         |
+| Technician API protection                 | বাকি         |
+| Admin API protection                      | বাকি         |
+| নিজের booking ছাড়া অন্য booking দেখা বন্ধ | বাকি         |
+| Stripe Checkout Session                   | বাকি         |
+| Payment success/cancel flow               | বাকি         |
+
+## **৪. আগামীকাল কোথা থেকে শুরু করব**
+
+এই ক্রমে কাজ করব:
+
+1. **Server-এর ২টি ভুল ঠিক করব।**
+2. Client-এর `app/test-token/page.jsx`-এ Customer Role Test button যোগ করব।
+3. `/test-customer` সফল হলে Technician ও Admin Role পরীক্ষা করব।
+4. এক এক করে Customer, Technician ও Admin API-তে middleware বসাব।
+5. তারপর Stripe Payment Flow শুরু করব।
+
+**আগামীকাল শুরু করার জন্য এই কথাটি লিখবে:**
+
+FixMate Assignment 9 চালিয়ে যাও। আমরা JWT verification সফল করেছি। এখন index.js-এর duplicate next() এবং duplicate /test-customer route ঠিক করে Customer Role Test দিয়ে শুরু করব। আমাকে একবারে একটি ফাইলের কাজ বুঝিয়ে দেবে।
+
+&#x20;Copy
+
+আজ আর নতুন কিছু শুরু করার দরকার নেই। আগে এই দুটি ভুল ঠিক করো। কাল Customer Role Test থেকে ধাপে ধাপে এগোব।
+
+
+---------------------
+
 Niche FixMate-er **shob page-er ekta clean "Mind Map" (Route + Main Kaj)** dewa holo, jate ek nojore sob mone rakhte paren:
 
 ---

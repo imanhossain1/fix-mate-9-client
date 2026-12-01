@@ -2,20 +2,22 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { signIn } from "@/lib/auth-client";
+import { useRouter, useSearchParams } from "next/navigation";
+
+import { signIn, authClient } from "@/lib/auth-client";
 
 export default function SignInPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
 
   const [error, setError] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
 
   const [formData, setFormData] = useState({
     email: "",
     password: "",
   });
 
-  // Input value নেওয়া
   const handleChange = (e) => {
     const { name, value } = e.target;
 
@@ -25,28 +27,104 @@ export default function SignInPage() {
     });
   };
 
-  // Login button click
+  // Role অনুযায়ী Dashboard নির্ধারণ
+  const getDashboardRoute = (role) => {
+    if (role === "admin") {
+      return "/dashboard/admin";
+    }
+
+    if (role === "technician") {
+      return "/dashboard/technician";
+    }
+
+    return "/dashboard/customer";
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
     setError("");
+    setIsLoading(true);
 
-    console.log("Login Data:", formData);
+    try {
+      // Step 1: BetterAuth Login
+      const { data, error: loginError } = await signIn.email({
+        email: formData.email,
+        password: formData.password,
+      });
 
-    const { data, error } = await signIn.email({
-      email: formData.email,
-      password: formData.password,
-    });
+      if (loginError) {
+        setError(loginError.message);
+        return;
+      }
 
-    if (error) {
-      console.log("Login Error:", error);
-      setError(error.message);
-      return;
+      console.log("Login Success:", data);
+
+      // Step 2: Login করা User-এর Session নেওয়া
+      const { data: sessionData, error: sessionError } =
+        await authClient.getSession();
+
+      if (sessionError || !sessionData?.user) {
+        setError("User session পাওয়া যায়নি। আবার Login করো।");
+        return;
+      }
+
+      // Step 3: User Role নেওয়া
+      const user = sessionData.user;
+      const role = user.role || "customer";
+
+      console.log("Logged in User:", user.email);
+      console.log("Logged in Role:", role);
+
+      // Step 4: JWT Token নেওয়া
+      const { data: tokenData, error: tokenError } =
+        await authClient.token();
+
+      if (tokenError || !tokenData?.token) {
+        setError("JWT Token পাওয়া যায়নি। আবার চেষ্টা করো।");
+        return;
+      }
+
+      console.log("JWT Received:", Boolean(tokenData.token));
+
+      // Step 5: Role অনুযায়ী Default Dashboard
+      const dashboardRoute = getDashboardRoute(role);
+
+      // Step 6: Callback URL থাকলে Role অনুযায়ী যাচাই
+      const callbackUrl = searchParams.get("callbackUrl");
+
+      let redirectUrl = dashboardRoute;
+
+      if (
+        callbackUrl &&
+        callbackUrl.startsWith("/") &&
+        !callbackUrl.startsWith("//")
+      ) {
+        // অন্য Role-এর Dashboard-এ যেতে দেওয়া হবে না
+        if (
+          callbackUrl.startsWith("/dashboard/") &&
+          !callbackUrl.startsWith(dashboardRoute + "/") &&
+          callbackUrl !== dashboardRoute
+        ) {
+          redirectUrl = dashboardRoute;
+        } else {
+          redirectUrl = callbackUrl;
+        }
+      }
+
+      console.log("Redirecting to:", redirectUrl);
+
+      // Step 7: Redirect
+      router.replace(redirectUrl);
+      router.refresh();
+
+    } catch (err) {
+      console.log("Authentication Error:", err);
+
+      setError("Something went wrong. Please try again.");
+    } finally {
+      setIsLoading(false);
     }
-
-    console.log("Login Success:", data);
-
-    router.push("/");
   };
 
   return (
@@ -64,7 +142,6 @@ export default function SignInPage() {
 
           <form onSubmit={handleSubmit} className="space-y-4">
 
-            {/* Email */}
             <div>
               <label className="label">
                 <span className="label-text font-semibold">
@@ -83,7 +160,6 @@ export default function SignInPage() {
               />
             </div>
 
-            {/* Password */}
             <div>
               <label className="label">
                 <span className="label-text font-semibold">
@@ -102,19 +178,18 @@ export default function SignInPage() {
               />
             </div>
 
-            {/* Error */}
             {error && (
-              <p className="text-red-400">
+              <p className="text-sm text-red-500">
                 {error}
               </p>
             )}
 
-            {/* Login Button */}
             <button
               type="submit"
               className="btn btn-primary w-full"
+              disabled={isLoading}
             >
-              Sign In
+              {isLoading ? "Signing In..." : "Sign In"}
             </button>
 
           </form>

@@ -69,7 +69,8 @@ export default function AddServicePage() {
 
       // ৩. api.js থেকে সার্ভারে ডেটা পাঠানো
       const serverResult = await apiAddServiceFunction(serviceData);
-
+       console.log('response server ', serverResult);
+       
       if (serverResult?.insertedId) {
         toast.success("Service added! Waiting for admin approval.", {
           id: toastId,

@@ -1,8 +1,35 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+import { authClient } from "./auth-client";
+
+const API_URL =
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+
+// ========================================
+// COMMON JWT AUTHENTICATION
+// ========================================
+
+// BetterAuth থেকে JWT Token নিয়ে Header তৈরি করবে
+const getAuthHeaders = async () => {
+  const { data, error } = await authClient.token();
+
+  if (error || !data?.token) {
+    throw new Error("JWT token not found. Please login first.");
+  }
+
+  return {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${data.token}`,
+  };
+};
+
+// ========================================
+// COMMON JSON RESPONSE
+// ========================================
 
 async function parseJsonSafe(res) {
   const text = await res.text();
+
   if (!text) return {};
+
   try {
     return JSON.parse(text);
   } catch {
@@ -14,40 +41,31 @@ async function parseJsonSafe(res) {
 // 1. PUBLIC / COMMON APIs
 // ========================================
 
-// // Get All Services
-// export const getServices = async () => {
-//   const res = await fetch(`${API_URL}/services`, {
-//     cache: "no-store",
-//   });
-
-//   const data = await parseJsonSafe(res);
-
-//   if (!res.ok) {
-//     throw new Error(data?.message || "Failed to fetch services");
-//   }
-
-//   return data;
-// };
-
-// Get All Services (supports optional filters: category, search, serviceMode, sort)
+// Get All Services
 export const getServices = async (filters = {}) => {
   const params = new URLSearchParams();
 
   if (filters.category && filters.category !== "All") {
     params.set("category", filters.category);
   }
+
   if (filters.search) {
     params.set("search", filters.search);
   }
+
   if (filters.serviceMode) {
     params.set("serviceMode", filters.serviceMode);
   }
+
   if (filters.sort) {
     params.set("sort", filters.sort);
   }
 
   const queryString = params.toString();
-  const url = `${API_URL}/services${queryString ? `?${queryString}` : ""}`;
+
+  const url = `${API_URL}/services${
+    queryString ? `?${queryString}` : ""
+  }`;
 
   const res = await fetch(url, {
     cache: "no-store",
@@ -83,11 +101,11 @@ export const getSingleService = async (id) => {
 
 // Customer: Create New Booking
 export const createBooking = async (bookingData) => {
+  const headers = await getAuthHeaders();
+
   const res = await fetch(`${API_URL}/bookings`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers,
     body: JSON.stringify(bookingData),
   });
 
@@ -100,23 +118,76 @@ export const createBooking = async (bookingData) => {
   return data;
 };
 
-// Customer: Get My Bookings by Email
+// Customer: Get My Bookings
+// export const getCustomerBookings = async (email) => {
+//   const headers = await getAuthHeaders();
+
+//   const res = await fetch(
+//     `${API_URL}/bookings/customer/${encodeURIComponent(email)}`,
+//     {
+//       headers,
+//       cache: "no-store",
+//     }
+//   );
+
+//   const data = await parseJsonSafe(res);
+
+//   if (!res.ok) {
+//     throw new Error(data?.message || "Failed to load your bookings");
+//   }
+
+//   return data;
+// };
+
+
+// Customer: Get My Bookings
 export const getCustomerBookings = async (email) => {
-  const res = await fetch(
-    `${API_URL}/bookings/customer/${encodeURIComponent(email)}`,
-    {
-      cache: "no-store",
+  try {
+    // JWT Token Header তৈরি
+    const headers = await getAuthHeaders();
+
+    // Server API-তে request পাঠানো
+    const res = await fetch(
+      `${API_URL}/bookings/customer/${encodeURIComponent(email)}`,
+      {
+        method: "GET",
+        headers,
+        cache: "no-store",
+      }
+    );
+
+    // Response আগে Text হিসেবে নেওয়া
+    const text = await res.text();
+
+    let data;
+
+    // JSON কিনা পরীক্ষা
+    try {
+      data = text ? JSON.parse(text) : {};
+    } catch (error) {
+      console.error("Booking API JSON Error:", text);
+
+      throw new Error(
+        "Server থেকে JSON আসেনি। API URL অথবা Server Route পরীক্ষা করো।"
+      );
     }
-  );
 
-  const data = await parseJsonSafe(res);
+    // Server Error পরীক্ষা
+    if (!res.ok) {
+      throw new Error(
+        data?.message || `Booking API Error: ${res.status}`
+      );
+    }
 
-  if (!res.ok) {
-    throw new Error(data?.message || "Failed to load your bookings");
+    return data;
+
+  } catch (error) {
+    console.error("Get Customer Bookings Error:", error);
+    throw error;
   }
-
-  return data;
 };
+
+
 
 // ========================================
 // 3. TECHNICIAN APIs
@@ -124,11 +195,11 @@ export const getCustomerBookings = async (email) => {
 
 // Technician: Add New Service
 export const apiAddServiceFunction = async (serviceData) => {
+  const headers = await getAuthHeaders();
+
   const res = await fetch(`${API_URL}/add-service`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers,
     body: JSON.stringify(serviceData),
   });
 
@@ -141,11 +212,14 @@ export const apiAddServiceFunction = async (serviceData) => {
   return data;
 };
 
-// Technician: Get My Services by Email
+// Technician: Get My Services
 export const getTechnicianServices = async (email) => {
+  const headers = await getAuthHeaders();
+
   const res = await fetch(
     `${API_URL}/services/technician/${encodeURIComponent(email)}`,
     {
+      headers,
       cache: "no-store",
     }
   );
@@ -161,11 +235,11 @@ export const getTechnicianServices = async (email) => {
 
 // Technician: Update My Service
 export const updateServiceById = async (id, updatedData) => {
+  const headers = await getAuthHeaders();
+
   const res = await fetch(`${API_URL}/services/${id}`, {
     method: "PATCH",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers,
     body: JSON.stringify(updatedData),
   });
 
@@ -180,8 +254,11 @@ export const updateServiceById = async (id, updatedData) => {
 
 // Technician: Delete My Service
 export const deleteServiceById = async (id) => {
+  const headers = await getAuthHeaders();
+
   const res = await fetch(`${API_URL}/services/${id}`, {
     method: "DELETE",
+    headers,
   });
 
   const data = await parseJsonSafe(res);
@@ -195,9 +272,12 @@ export const deleteServiceById = async (id) => {
 
 // Technician: Get Assigned Booking Requests
 export const getTechnicianBookings = async (email) => {
+  const headers = await getAuthHeaders();
+
   const res = await fetch(
     `${API_URL}/bookings/technician/${encodeURIComponent(email)}`,
     {
+      headers,
       cache: "no-store",
     }
   );
@@ -211,13 +291,13 @@ export const getTechnicianBookings = async (email) => {
   return data;
 };
 
-// Technician: Update Booking Status (Accept / Reject / Start Work / Complete)
+// Technician: Update Booking Status
 export const updateBookingStatus = async (id, status, extra = {}) => {
+  const headers = await getAuthHeaders();
+
   const res = await fetch(`${API_URL}/bookings/${id}/status`, {
     method: "PATCH",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers,
     body: JSON.stringify({ status, ...extra }),
   });
 
@@ -230,13 +310,17 @@ export const updateBookingStatus = async (id, status, extra = {}) => {
   return data;
 };
 
+
 // ========================================
 // 4. ADMIN APIs
 // ========================================
 
 // Admin: Get All Users
 export const getAllUsers = async () => {
+  const headers = await getAuthHeaders();
+
   const res = await fetch(`${API_URL}/users`, {
+    headers,
     cache: "no-store",
   });
 
@@ -251,7 +335,10 @@ export const getAllUsers = async () => {
 
 // Admin: Get All Services
 export const getAdminServices = async () => {
+  const headers = await getAuthHeaders();
+
   const res = await fetch(`${API_URL}/admin/services`, {
+    headers,
     cache: "no-store",
   });
 
@@ -266,11 +353,11 @@ export const getAdminServices = async () => {
 
 // Admin: Approve or Reject Service
 export const updateServiceApproval = async (id, approvalStatus) => {
+  const headers = await getAuthHeaders();
+
   const res = await fetch(`${API_URL}/admin/services/${id}/status`, {
     method: "PATCH",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers,
     body: JSON.stringify({ approvalStatus }),
   });
 
@@ -285,7 +372,10 @@ export const updateServiceApproval = async (id, approvalStatus) => {
 
 // Admin: Get All Bookings
 export const getAdminBookings = async () => {
+  const headers = await getAuthHeaders();
+
   const res = await fetch(`${API_URL}/admin/bookings`, {
+    headers,
     cache: "no-store",
   });
 
@@ -300,12 +390,14 @@ export const getAdminBookings = async () => {
 
 // Admin: Update User Role
 export const updateUserRole = async (userId, role, adminEmail) => {
+  const headers = await getAuthHeaders();
+
+  // Admin-এর পরিচয় Server JWT Token থেকে যাচাই করবে
+  // তাই adminEmail পাঠানোর প্রয়োজন নেই
   const res = await fetch(`${API_URL}/admin/users/${userId}/role`, {
     method: "PATCH",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ role, adminEmail }),
+    headers,
+    body: JSON.stringify({ role }),
   });
 
   const data = await parseJsonSafe(res);
@@ -317,15 +409,17 @@ export const updateUserRole = async (userId, role, adminEmail) => {
   return data;
 };
 
+// ========================================
+// 5. USER PROFILE API
+// ========================================
 
-
-// Update Logged-in User Profile (Customer / Technician / Admin)
+// Update Logged-in User Profile
 export const updateUserProfile = async (profileData) => {
+  const headers = await getAuthHeaders();
+
   const res = await fetch(`${API_URL}/users/profile`, {
     method: "PATCH",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers,
     body: JSON.stringify(profileData),
   });
 
@@ -333,6 +427,114 @@ export const updateUserProfile = async (profileData) => {
 
   if (!res.ok) {
     throw new Error(data?.message || "Failed to update profile");
+  }
+
+  return data;
+};
+
+// ========================================
+// 6. JWT AUTHENTICATION TEST API
+// ========================================
+
+// Test JWT Token Verification
+export const testTokenAPI = async () => {
+  console.log("Step 1: Getting JWT token...");
+
+  const { data, error } = await authClient.token();
+
+  console.log("Step 2: Token response:", data);
+
+  if (error || !data?.token) {
+    throw new Error("JWT token not found. Please login first.");
+  }
+
+  console.log("Step 3: Sending JWT to Express...");
+
+  const res = await fetch(`${API_URL}/test-token`, {
+    method: "GET",
+    headers: {
+      Authorization: `Bearer ${data.token}`,
+    },
+    cache: "no-store",
+
+    // 10 seconds timeout
+    signal: AbortSignal.timeout(10000),
+  });
+
+  console.log("Step 4: Server response received:", res.status);
+
+  const result = await parseJsonSafe(res);
+
+  if (!res.ok) {
+    throw new Error(result.message || "JWT verification failed");
+  }
+
+  console.log("Step 5: JWT verified:", result);
+
+  return result;
+};
+
+// ========================================
+// 7. CUSTOMER ROLE TEST API
+// ========================================
+
+export const testCustomerAPI = async () => {
+  const headers = await getAuthHeaders();
+
+  const res = await fetch(`${API_URL}/test-customer`, {
+    method: "GET",
+    headers,
+    cache: "no-store",
+  });
+
+  const data = await parseJsonSafe(res);
+
+  if (!res.ok) {
+    throw new Error(data.message || "Customer verification failed");
+  }
+
+  return data;
+};
+
+// ========================================
+// 8. TECHNICIAN ROLE TEST API
+// ========================================
+
+export const testTechnicianAPI = async () => {
+  const headers = await getAuthHeaders();
+
+  const res = await fetch(`${API_URL}/test-technician`, {
+    method: "GET",
+    headers,
+    cache: "no-store",
+  });
+
+  const data = await parseJsonSafe(res);
+
+  if (!res.ok) {
+    throw new Error(data.message || "Technician verification failed");
+  }
+
+  return data;
+};
+
+// ========================================
+// 9. ADMIN ROLE TEST API
+// ========================================
+
+export const testAdminAPI = async () => {
+  const headers = await getAuthHeaders();
+
+  const res = await fetch(`${API_URL}/test-admin`, {
+    method: "GET",
+    headers,
+    cache: "no-store",
+  });
+
+  const data = await parseJsonSafe(res);
+
+  if (!res.ok) {
+    throw new Error(data.message || "Admin verification failed");
   }
 
   return data;

@@ -57,6 +57,28 @@ export default function CustomerMyServicesPage() {
     loadBookings();
   }, [isPending, user?.email, user?.role]);
 
+  // Pay Now click করলে Payment Details Page-এ যাবে
+  const handlePayment = (booking) => {
+    if (booking.status !== "completed") {
+      toast.error("Only completed bookings can be paid");
+      return;
+    }
+
+    if (booking.paymentStatus === "paid") {
+      toast.success("This booking is already paid");
+      return;
+    }
+
+    if (!booking.finalAmount || Number(booking.finalAmount) <= 0) {
+      toast.error("Invalid payment amount");
+      return;
+    }
+
+    router.push(
+      `/dashboard/customer/payments?bookingId=${booking._id}`
+    );
+  };
+
   // Status label
   const getStatusLabel = (status) => {
     const statusLabels = {
@@ -328,7 +350,6 @@ export default function CustomerMyServicesPage() {
             </div>
           </div>
         ) : (
-
           filteredBookings.map((booking) => (
             <div
               key={booking._id}
@@ -435,6 +456,29 @@ export default function CustomerMyServicesPage() {
                   </div>
                 </div>
 
+
+                {/* Payment Button */}
+                {booking.status === "completed" &&
+                  booking.paymentStatus !== "paid" && (
+                    <div className="mt-5 flex justify-end">
+                      <button
+                        onClick={() => handlePayment(booking)}
+                        className="btn btn-primary"
+                      >
+                        💳 Pay Now - ৳{booking.finalAmount ?? 0}
+                      </button>
+                    </div>
+                  )}
+
+                {/* Already Paid */}
+                {booking.paymentStatus === "paid" && (
+                  <div className="mt-5 flex justify-end">
+                    <span className="badge badge-success badge-lg">
+                      ✓ Payment Completed
+                    </span>
+                  </div>
+                )}
+
                 {/* Address */}
                 <div className="mt-4 rounded-lg bg-base-200 p-3">
                   <p className="text-xs font-semibold text-base-content/50">
@@ -460,7 +504,6 @@ export default function CustomerMyServicesPage() {
               </div>
             </div>
           ))
-
         )}
 
       </div>

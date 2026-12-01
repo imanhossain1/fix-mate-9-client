@@ -2,6 +2,8 @@
 import { betterAuth } from "better-auth";
 import { MongoClient } from "mongodb";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
+import { jwt } from "better-auth/plugins";
+
 
 const client = new MongoClient(
   `mongodb+srv://${process.env.CLIENT_SITE_DB_USER}:${process.env.CLIENT_SITE_DB_PASSOWRD}@cluster0.tcyjszt.mongodb.net/fixmate?retryWrites=true&w=majority`
@@ -29,5 +31,9 @@ user: {
     },
   },
 },
+ plugins: [
+    jwt(),
+  ],
+
   
 });
