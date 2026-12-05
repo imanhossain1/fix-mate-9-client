@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from "react";
@@ -9,18 +8,14 @@ import { signUp } from "@/lib/auth-client";
 export default function SignUpPage() {
   const router = useRouter();
 
-  // Signup Error দেখানোর জন্য
   const [error, setError] = useState("");
-
-  // Form Submit হওয়ার সময় Loading দেখানোর জন্য
   const [loading, setLoading] = useState(false);
 
-  // Signup Form-এর সব Input-এর Value এখানে থাকবে
   const [formData, setFormData] = useState({
     name: "",
     email: "",
     password: "",
-    role: "customer", // Default Role Customer
+    role: "customer",
   });
 
   // Input পরিবর্তন হলে State Update হবে
@@ -33,15 +28,14 @@ export default function SignUpPage() {
     });
   };
 
-  // Create Account Button Click করলে এই Function চলবে
+  // Signup Submit
   const handleSubmit = async (e) => {
     e.preventDefault();
 
     setError("");
     setLoading(true);
 
-    // শুধু Customer অথবা Technician Role গ্রহণ করব
-    // Admin Signup থেকে দেওয়া যাবে না
+    // শুধু Customer অথবা Technician Role গ্রহণ করবে
     const selectedRole = ["customer", "technician"].includes(
       formData.role
     )
@@ -57,7 +51,7 @@ export default function SignUpPage() {
         role: selectedRole,
       });
 
-      // Signup Error হলে Error Message দেখাবে
+      // Signup Error হলে Error দেখাবে
       if (error) {
         setError(error.message);
         return;
@@ -65,15 +59,13 @@ export default function SignUpPage() {
 
       console.log("Signup Success:", data);
 
-      // Role অনুযায়ী Dashboard-এ পাঠানো
-      if (selectedRole === "technician") {
-        router.push("/dashboard/technician");
-      } else {
-        router.push("/dashboard/customer");
-      }
+      // নতুন User Signup করলে Home Page-এ যাবে
+      router.replace("/");
+      router.refresh();
+
     } catch (err) {
-      setError("Something went wrong. Please try again.");
       console.log("Signup Error:", err);
+      setError("Something went wrong. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -152,7 +144,7 @@ export default function SignUpPage() {
               />
             </div>
 
-            {/* Select Role: Customer অথবা Technician */}
+            {/* Select Role */}
             <div>
               <label className="label">
                 <span className="label-text font-semibold">
@@ -162,7 +154,6 @@ export default function SignUpPage() {
 
               <div className="flex gap-6 rounded-lg border border-base-300 p-4">
 
-                {/* Customer Role */}
                 <label className="flex cursor-pointer items-center gap-2">
                   <input
                     type="radio"
@@ -175,7 +166,6 @@ export default function SignUpPage() {
                   <span>Customer</span>
                 </label>
 
-                {/* Technician Role */}
                 <label className="flex cursor-pointer items-center gap-2">
                   <input
                     type="radio"
@@ -191,14 +181,14 @@ export default function SignUpPage() {
               </div>
             </div>
 
-            {/* Signup Error Message */}
+            {/* Error Message */}
             {error && (
               <p className="text-sm text-error">
                 {error}
               </p>
             )}
 
-            {/* Create Account Button */}
+            {/* Submit Button */}
             <button
               type="submit"
               className="btn btn-primary w-full"
@@ -209,7 +199,6 @@ export default function SignUpPage() {
 
           </form>
 
-          {/* Sign In Link */}
           <p className="mt-4 text-center text-sm">
             Already have an account?{" "}
             <Link
